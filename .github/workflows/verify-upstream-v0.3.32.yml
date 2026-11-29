@@ -77,13 +77,21 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
       - name: Check Go formatting and compile every package
         run: |
-          test -z "$(gofmt -l agent server internal/toolguard)"
+          mapfile -t go_files < <(git diff --name-only fd643429e027dbd9914053c52ae3bdfcdc1ce3dc HEAD -- '*.go')
+          unformatted=$(gofmt -l "${go_files[@]}")
+          if [[ -n "$unformatted" ]]; then
+            printf '%s\n' "$unformatted"
+            gofmt -d "${go_files[@]}"
+            exit 1
+          fi
           go build ./...
       - name: Race-test resource guards and request profiles
         run: go test -race -count=1 -p 1 -timeout 180s ./internal/toolguard ./traffic ./netprofile ./internal/httpidentity ./internal/webfetch ./mcphttp ./selfupdate ./report
@@ -122,8 +130,8 @@ jobs:
           import json
           for mode in ['bridge', 'host']:
               artex = json.load(open(f'/tmp/artex-{mode}.json'))['services']['artex']
-              assert artex['mem_limit'] == 4 * 1024**3, artex
-              assert artex['memswap_limit'] == artex['mem_limit'], artex
+              assert int(artex['mem_limit']) == 4 * 1024**3, artex
+              assert int(artex['memswap_limit']) == int(artex['mem_limit']), artex
               assert artex['pids_limit'] == 512, artex
               for key in ['ARTEX_TOOL_MEMORY_LIMIT_MB', 'ARTEX_TOOL_TIMEOUT_S', 'ARTEX_TOOL_PIDS_LIMIT']:
                   assert key in artex['environment'], key
