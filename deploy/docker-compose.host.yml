@@ -53,6 +53,9 @@ services:
       ARTEX_LLM_BASE_URL: ${ARTEX_LLM_BASE_URL:-}
       ARTEX_LLM_PROXY: ${ARTEX_LLM_PROXY:-}
       ARTEX_HTTP_USER_AGENT: ${ARTEX_HTTP_USER_AGENT:-}
+      ARTEX_TOOL_MEMORY_LIMIT_MB: ${ARTEX_TOOL_MEMORY_LIMIT_MB:-}
+      ARTEX_TOOL_TIMEOUT_S: ${ARTEX_TOOL_TIMEOUT_S:-}
+      ARTEX_TOOL_PIDS_LIMIT: ${ARTEX_TOOL_PIDS_LIMIT:-}
       # JWT/Basic Auth Cookie 的签名密钥放到独立卷，更新重建容器后登录态不失效。
       ARTEX_JWT_KEY_PATH: /app/state/jwt.key
       # 首次启动种入 HTTP Basic Auth；数据库已有配置时不会覆盖。
@@ -66,6 +69,10 @@ services:
       - ../data:/app/data
       - ../skills:/app/skills
       - state:/app/state
+    # 与 Bridge 部署使用相同的容器资源上限，并禁止容器使用宿主机 swap。
+    mem_limit: ${ARTEX_MEMORY_LIMIT:-4g}
+    memswap_limit: ${ARTEX_MEMORY_LIMIT:-4g}
+    pids_limit: ${ARTEX_PIDS_LIMIT:-512}
     healthcheck:
       test:
         - CMD-SHELL
