@@ -43,8 +43,28 @@ func testCaseServer(t *testing.T) (*Server, int64, []int64) {
 	return &Server{m: &Manager{pg: pg}}, task.ID, ids
 }
 
+func ensureCaseReporter(t *testing.T, s *Server) {
+	t.Helper()
+	reporter, err := s.m.pg.GetAgentByKey("reporter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reporter != nil {
+		return
+	}
+	if _, err := s.m.pg.CreateAgent("reporter", "报告撰写", "test"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.m.pg.DeleteAgent("reporter"); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
 func TestFindingCaseToolMigrationPreservesBindings(t *testing.T) {
 	s, _, _ := testCaseServer(t)
+	ensureCaseReporter(t, s)
 	pg := s.m.pg
 	for _, flag := range []string{"finding_case_tools_v1", "finding_case_tools_v2_review", "finding_case_tools_v3_review", "finding_case_tools_v4_auto_merge"} {
 		value, exists, err := pg.GetSetting(flag)
@@ -510,6 +530,7 @@ func TestOriginalFindingRowsKeepEvidenceAndOmitReportBody(t *testing.T) {
 
 func TestSeedFindingCaseToolsRetiresSuggestToolAndPendingSuggestions(t *testing.T) {
 	s, task, ids := testCaseServer(t)
+	ensureCaseReporter(t, s)
 	pg := s.m.pg
 	oldVal, oldExists, err := pg.GetSetting("finding_case_tools_v4_auto_merge")
 	if err != nil {
@@ -561,13 +582,7 @@ func TestReviewFindingCasesAutoModeRequiresNoManualSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if rep, err := s.m.pg.GetAgentByKey("reporter"); err != nil {
-		t.Fatal(err)
-	} else if rep == nil {
-		if _, err := s.m.pg.CreateAgent("reporter", "报告撰写", "test"); err != nil {
-			t.Fatal(err)
-		}
-	}
+	ensureCaseReporter(t, s)
 	s.m.tasks = map[string]*Task{
 		strconv.FormatInt(task, 10):          {ID: strconv.FormatInt(task, 10), Description: "case server", Goal: "goal"},
 		strconv.FormatInt(singleTask.ID, 10): {ID: strconv.FormatInt(singleTask.ID, 10), Description: "single", Goal: "goal"},
