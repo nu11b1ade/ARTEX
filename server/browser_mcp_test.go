@@ -73,11 +73,13 @@ func TestResolveStdioMCPCommand(t *testing.T) {
 
 func TestStdioMCPClientUsesWorkingDirectoryAndCapturesStderr(t *testing.T) {
 	workDir := t.TempDir()
+	handshakePath := filepath.Join(t.TempDir(), "initialize.json")
 	script := filepath.Join(t.TempDir(), "fake-mcp.sh")
 	body := `#!/bin/sh
 while IFS= read -r line; do
   case "$line" in
     *'"method":"initialize"'*)
+      printf '%s\n' "$line" > "$MCP_INITIALIZE_CAPTURE"
       printf '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{},"serverInfo":{"name":"fake","version":"1"}}}\n'
       ;;
     *'"method":"tools/list"'*)
@@ -97,11 +99,30 @@ done
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	cl, err := newStdioMCPClient(ctx, "browser", workDir, script, nil)
+	cl, err := newStdioMCPClient(ctx, "browser", workDir, script, map[string]string{"MCP_INITIALIZE_CAPTURE": handshakePath})
 	if err != nil {
 		t.Fatalf("newStdioMCPClient: %v", err)
 	}
 	defer cl.Close()
+
+	handshake, err := os.ReadFile(handshakePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var initRequest struct {
+		Params struct {
+			ClientInfo struct {
+				Name    string `json:"name"`
+				Version string `json:"version"`
+			} `json:"clientInfo"`
+		} `json:"params"`
+	}
+	if err := json.Unmarshal(handshake, &initRequest); err != nil {
+		t.Fatal(err)
+	}
+	if got := initRequest.Params.ClientInfo; got.Name != "mcp-client" || got.Version != "1.0.0" {
+		t.Fatalf("stdio MCP client identity = %+v, want mcp-client/1.0.0", got)
+	}
 
 	tools, err := cl.Tools(ctx)
 	if err != nil || len(tools) != 1 || tools[0].Name() != "mcp__browser__browser_take_screenshot" {

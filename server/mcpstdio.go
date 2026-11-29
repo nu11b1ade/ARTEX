@@ -215,7 +215,7 @@ func (c *stdioMCPClient) initialize(ctx context.Context) error {
 	_, err := c.call(ctx, "initialize", map[string]any{
 		"protocolVersion": "2024-11-05",
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "norma", "version": "0.2"},
+		"clientInfo":      map[string]any{"name": "mcp-client", "version": "1.0.0"},
 	})
 	if err != nil {
 		return err
